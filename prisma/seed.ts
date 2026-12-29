@@ -28,7 +28,7 @@ async function main() {
         where: { id: oldDemoAdmin.id },
         data: {
           email: adminUsername,
-          passwordHash: hashPassword("K1ngsFC@2026"),
+          passwordHash: hashPassword("kings1234"),
           fullName: "Alfhin Yofie",
           role: "ADMIN",
           isActive: true,
@@ -37,14 +37,14 @@ async function main() {
     : await prisma.user.upsert({
         where: { email: adminUsername },
         update: {
-          passwordHash: hashPassword("K1ngsFC@2026"),
+          passwordHash: hashPassword("kings1234"),
           fullName: "Alfhin Yofie",
           role: "ADMIN",
           isActive: true,
         },
         create: {
           email: adminUsername,
-          passwordHash: hashPassword("K1ngsFC@2026"),
+          passwordHash: hashPassword("kings1234"),
           fullName: "Alfhin Yofie",
           role: "ADMIN",
           isActive: true,
