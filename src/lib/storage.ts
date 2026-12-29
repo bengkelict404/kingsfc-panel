@@ -97,16 +97,33 @@ export async function savePrivateFile(
   const supabase = getSupabaseConfig();
   if (supabase) {
     const uploadUrl = `${supabase.url}/storage/v1/object/${folder}/${safeFileName}`;
-    const res = await fetch(uploadUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${supabase.serviceKey}`,
-        apikey: supabase.serviceKey,
-        "Content-Type": file.type,
-        "x-upsert": "false",
-      },
-      body: new Uint8Array(buffer),
-    });
+    const doUpload = () =>
+      fetch(uploadUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${supabase.serviceKey}`,
+          apikey: supabase.serviceKey,
+          "Content-Type": file.type,
+          "x-upsert": "false",
+        },
+        body: new Uint8Array(buffer),
+      });
+
+    let res = await doUpload();
+    if (res.status === 404 || res.status === 400) {
+      // Auto-create private bucket if it doesn't exist yet
+      await fetch(`${supabase.url}/storage/v1/bucket`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${supabase.serviceKey}`,
+          apikey: supabase.serviceKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ id: folder, name: folder, public: false }),
+      }).catch(() => null);
+      res = await doUpload();
+    }
+
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       console.error("Supabase Storage upload error:", res.status, errText);
