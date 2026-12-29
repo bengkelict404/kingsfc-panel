@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  role         String   @default("PLAYER") // ADMIN | PLAYER
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  playerProfiles          PlayerProfile[]
+  createdMatches          Match[]
+  verifiedPayments        Payment[]
+  managedBankAccounts     BankAccount[]
+  managedQrisSettings     QrisSetting[]
+  paymentVerificationLogs PaymentVerificationLog[]
+  activityLogs            ActivityLog[]
+
+  @@map("users")
+}
+
+model PlayerProfile {
+  id             String   @id @default(uuid())
+  userId         String?  @map("user_id")
+  fullName       String   @map("full_name")
+  normalizedName String   @map("normalized_name")
+  phone          String?
+  notes          String?
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  matchPlayers MatchPlayer[]
+
+  @@index([normalizedName])
+  @@map("player_profiles")
+}
+
+model Match {
+  id              String    @id @default(uuid())
+  title           String
+  matchDate       String    @map("match_date") // YYYY-MM-DD
+  startTime       String    @map("start_time") // HH:mm
+  endTime         String    @map("end_time")   // HH:mm
+  venueName       String    @map("venue_name")
+  totalRentalCost Int       @map("total_rental_cost")
+  feePerPlayer    Int       @map("fee_per_player")
+  paymentDeadline DateTime? @map("payment_deadline")
+  maxPlayers      Int       @map("max_players")
+  notes           String?
+  status          String    @default("OPEN") // OPEN | CLOSED | COMPLETED | CANCELLED
+  createdById     String    @map("created_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  createdBy    User          @relation(fields: [createdById], references: [id])
+  matchPlayers MatchPlayer[]
+  payments     Payment[]
+
+  @@index([status, matchDate])
+  @@map("matches")
+}
+
+model MatchPlayer {
+  id               String   @id @default(uuid())
+  matchId          String   @map("match_id")
+  playerId         String   @map("player_id")
+  addedByRole      String   @default("PLAYER") @map("added_by_role") // ADMIN | PLAYER
+  invitedByName    String?  @map("invited_by_name")
+  paymentStatus    String   @default("UNPAID") @map("payment_status") // UNPAID | PENDING | VERIFIED | REJECTED
+  currentPaymentId String?  @map("current_payment_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  match          Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  player         PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  currentPayment Payment?      @relation("CurrentMatchPlayerPayment", fields: [currentPaymentId], references: [id], onDelete: SetNull)
+  paymentItems   PaymentItem[]
+
+  @@unique([matchId, playerId])
+  @@index([matchId, paymentStatus])
+  @@map("match_players")
+}
+
+model Payment {
+  id                   String    @id @default(uuid())
+  transactionCode      String    @unique @map("transaction_code")
+  matchId              String    @map("match_id")
+  paymentMethod        String    @map("payment_method") // BANK_TRANSFER | QRIS
+  bankAccountId        String?   @map("bank_account_id")
+  qrisSettingId        String?   @map("qris_setting_id")
+  playerCount          Int       @map("player_count")
+  feePerPlayerSnapshot Int       @map("fee_per_player_snapshot")
+  expectedAmount       Int       @map("expected_amount")
+  claimedAmount        Int       @map("claimed_amount")
+  senderName           String    @map("sender_name")
+  senderBankOrApp      String    @map("sender_bank_or_app")
+  paidAt               String    @map("paid_at") // YYYY-MM-DD
+  playerNote           String?   @map("player_note")
+  status               String    @default("PENDING") // PENDING | VERIFIED | REJECTED
+  rejectionReason      String?   @map("rejection_reason")
+  verifiedById         String?   @map("verified_by")
+  verifiedAt           DateTime? @map("verified_at")
+  idempotencyKey       String    @unique @map("idempotency_key")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  match              Match                    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  bankAccount        BankAccount?             @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  qrisSetting        QrisSetting?             @relation(fields: [qrisSettingId], references: [id], onDelete: SetNull)
+  verifiedBy         User?                    @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+  items              PaymentItem[]
+  currentForPlayers  MatchPlayer[]            @relation("CurrentMatchPlayerPayment")
+  proofs             PaymentProof[]
+  verificationLogs   PaymentVerificationLog[]
+
+  @@index([matchId, status])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+model PaymentItem {
+  id            String   @id @default(uuid())
+  paymentId     String   @map("payment_id")
+  matchPlayerId String   @map("match_player_id")
+  amount        Int
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  payment     Payment     @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  matchPlayer MatchPlayer @relation(fields: [matchPlayerId], references: [id], onDelete: Cascade)
+
+  @@unique([paymentId, matchPlayerId])
+  @@map("payment_items")
+}
+
+model PaymentProof {
+  id               String   @id @default(uuid())
+  paymentId        String   @map("payment_id")
+  storagePath      String   @map("storage_path")
+  originalFilename String   @map("original_filename")
+  mimeType         String   @map("mime_type")
+  fileSizeBytes    Int      @map("file_size_bytes")
+  fileSha256       String   @map("file_sha256")
+  uploadedAt       DateTime @default(now()) @map("uploaded_at")
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([fileSha256])
+  @@map("payment_proofs")
+}
+
+model BankAccount {
+  id                String   @id @default(uuid())
+  bankName          String   @map("bank_name")
+  accountNumber     String   @map("account_number")
+  accountHolderName String   @map("account_holder_name")
+  isActive          Boolean  @default(true) @map("is_active")
+  isPrimary         Boolean  @default(false) @map("is_primary")
+  updatedById       String?  @map("updated_by")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  updatedBy User?     @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  payments  Payment[]
+
+  @@map("bank_accounts")
+}
+
+model QrisSetting {
+  id               String   @id @default(uuid())
+  label            String
+  merchantName     String?  @map("merchant_name")
+  imageStoragePath String   @map("image_storage_path")
+  isActive         Boolean  @default(true) @map("is_active")
+  updatedById      String?  @map("updated_by")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  updatedBy User?     @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  payments  Payment[]
+
+  @@map("qris_settings")
+}
+
+model PaymentVerificationLog {
+  id             String   @id @default(uuid())
+  paymentId      String   @map("payment_id")
+  adminId        String   @map("admin_id")
+  previousStatus String   @map("previous_status")
+  newStatus      String   @map("new_status")
+  reason         String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  admin   User    @relation(fields: [adminId], references: [id])
+
+  @@index([paymentId, createdAt])
+  @@map("payment_verification_logs")
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  actorId    String?  @map("actor_id")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  metadata   String   @default("{}") // JSON string
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, createdAt])
+  @@map("activity_logs")
+}
