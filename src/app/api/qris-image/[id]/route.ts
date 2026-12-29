@@ -22,7 +22,7 @@ export async function GET(
       }
     }
 
-    const buffer = readPrivateFile(qris.imageStoragePath);
+    const buffer = await readPrivateFile(qris.imageStoragePath);
     if (!buffer) {
       return NextResponse.json({ error: "File gambar QRIS tidak ditemukan." }, { status: 404 });
     }

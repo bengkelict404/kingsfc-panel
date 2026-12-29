@@ -22,7 +22,7 @@ export async function GET(
       return NextResponse.json({ error: "Bukti pembayaran tidak ditemukan." }, { status: 404 });
     }
 
-    const buffer = readPrivateFile(proof.storagePath);
+    const buffer = await readPrivateFile(proof.storagePath);
     if (!buffer) {
       return NextResponse.json({ error: "File bukti tidak ditemukan di server." }, { status: 404 });
     }

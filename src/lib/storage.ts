@@ -22,6 +22,15 @@ const ALLOWED_QRIS_TYPES: Record<string, { ext: string; magic: number[][] }> = {
   "image/png": ALLOWED_PROOF_TYPES["image/png"],
 };
 
+function getSupabaseConfig(): { url: string; serviceKey: string } | null {
+  const url = process.env.SUPABASE_URL?.replace(/\/+$/, "");
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && serviceKey) {
+    return { url, serviceKey };
+  }
+  return null;
+}
+
 export function getStorageRoot(): string {
   const envDir = process.env.STORAGE_DIR || "./storage";
   return path.resolve(process.cwd(), envDir);
@@ -37,6 +46,16 @@ function matchesMagic(buffer: Buffer, signatures: number[][]): boolean {
     if (buffer.length < sig.length) return false;
     return sig.every((byte, idx) => buffer[idx] === byte);
   });
+}
+
+function splitBucketAndKey(relativePath: string): { bucket: string; objectKey: string } | null {
+  const normalized = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
+  const slashIdx = normalized.indexOf("/");
+  if (slashIdx <= 0) return null;
+  const bucket = normalized.slice(0, slashIdx);
+  const objectKey = normalized.slice(slashIdx + 1);
+  if (!bucket || !objectKey || objectKey.includes("..")) return null;
+  return { bucket, objectKey };
 }
 
 export async function savePrivateFile(
@@ -74,16 +93,39 @@ export async function savePrivateFile(
   const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
   const safeFileName = `${crypto.randomUUID()}${spec.ext}`;
   const relativePath = `${folder}/${safeFileName}`;
-  const root = getStorageRoot();
-  const targetDir = path.join(root, folder);
-  fs.mkdirSync(targetDir, { recursive: true });
 
-  const absTarget = path.resolve(root, relativePath);
-  if (!absTarget.startsWith(root)) {
-    throw new Error("Invalid storage path.");
+  const supabase = getSupabaseConfig();
+  if (supabase) {
+    const uploadUrl = `${supabase.url}/storage/v1/object/${folder}/${safeFileName}`;
+    const res = await fetch(uploadUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${supabase.serviceKey}`,
+        apikey: supabase.serviceKey,
+        "Content-Type": file.type,
+        "x-upsert": "false",
+      },
+      body: new Uint8Array(buffer),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.error("Supabase Storage upload error:", res.status, errText);
+      throw new Error(
+        `Gagal mengunggah file ke storage cloud (${res.status}). Pastikan bucket "${folder}" sudah dibuat.`
+      );
+    }
+  } else {
+    const root = getStorageRoot();
+    const targetDir = path.join(root, folder);
+    fs.mkdirSync(targetDir, { recursive: true });
+
+    const absTarget = path.resolve(root, relativePath);
+    if (!absTarget.startsWith(root)) {
+      throw new Error("Invalid storage path.");
+    }
+
+    fs.writeFileSync(absTarget, buffer);
   }
-
-  fs.writeFileSync(absTarget, buffer);
 
   return {
     storagePath: relativePath,
@@ -94,7 +136,25 @@ export async function savePrivateFile(
   };
 }
 
-export function readPrivateFile(relativePath: string): Buffer | null {
+export async function readPrivateFile(relativePath: string): Promise<Buffer | null> {
+  const supabase = getSupabaseConfig();
+  if (supabase) {
+    const parsed = splitBucketAndKey(relativePath);
+    if (!parsed) return null;
+    const downloadUrl = `${supabase.url}/storage/v1/object/authenticated/${parsed.bucket}/${parsed.objectKey}`;
+    const res = await fetch(downloadUrl, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${supabase.serviceKey}`,
+        apikey: supabase.serviceKey,
+      },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const ab = await res.arrayBuffer();
+    return Buffer.from(ab);
+  }
+
   const root = getStorageRoot();
   const normalized = relativePath.replace(/\\/g, "/");
   const absPath = path.resolve(root, normalized);
@@ -103,7 +163,26 @@ export function readPrivateFile(relativePath: string): Buffer | null {
   return fs.readFileSync(absPath);
 }
 
-export function deletePrivateFile(relativePath: string): void {
+export async function deletePrivateFile(relativePath: string): Promise<void> {
+  const supabase = getSupabaseConfig();
+  if (supabase) {
+    try {
+      const parsed = splitBucketAndKey(relativePath);
+      if (!parsed) return;
+      const deleteUrl = `${supabase.url}/storage/v1/object/${parsed.bucket}/${parsed.objectKey}`;
+      await fetch(deleteUrl, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${supabase.serviceKey}`,
+          apikey: supabase.serviceKey,
+        },
+      });
+    } catch {
+      // Ignore cleanup errors
+    }
+    return;
+  }
+
   try {
     const root = getStorageRoot();
     const absPath = path.resolve(root, relativePath.replace(/\\/g, "/"));

@@ -355,7 +355,7 @@ export async function POST(req: Request) {
     );
   } catch (err) {
     if (savedStoragePath) {
-      deletePrivateFile(savedStoragePath);
+      await deletePrivateFile(savedStoragePath);
     }
     console.error("POST /api/payments error:", err);
     return NextResponse.json(
