@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ShieldCheck, AlertTriangle } from "lucide-react";
+import { ArrowLeft, AlertTriangle } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -49,10 +49,13 @@ export default function AdminLoginPage() {
 
         <div className="card space-y-5 p-6">
           <div className="text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-pitch-900 text-white shadow-sm">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <h1 className="mt-3 text-xl font-bold text-slate-900">Login Admin</h1>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/kings-fc-logo.png"
+              alt="KINGS FC"
+              className="mx-auto h-20 w-20 object-contain drop-shadow-md"
+            />
+            <h1 className="mt-2 text-xl font-bold text-slate-900">Login Admin</h1>
             <p className="mt-1 text-xs text-slate-500">
               KINGS FC Split Payment — Area Khusus Pengelola
             </p>

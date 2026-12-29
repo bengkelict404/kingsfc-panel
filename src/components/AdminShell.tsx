@@ -10,7 +10,6 @@ import {
   FileSpreadsheet,
   History,
   LogOut,
-  Trophy,
   ExternalLink,
 } from "lucide-react";
 
@@ -44,9 +43,12 @@ export function AdminShell({
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-pitch-900 text-white">
-              <Trophy className="h-5 w-5" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/kings-fc-logo.png"
+              alt="KINGS FC"
+              className="h-10 w-10 object-contain drop-shadow-sm"
+            />
             <div className="leading-tight">
               <div className="text-sm font-bold text-pitch-950">KINGS FC Admin</div>
               <div className="text-[11px] text-slate-500">
