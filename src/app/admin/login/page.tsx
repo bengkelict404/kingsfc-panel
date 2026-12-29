@@ -70,12 +70,12 @@ export default function AdminLoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="label">Email Admin</label>
+              <label className="label">Username Admin</label>
               <input
-                type="email"
+                type="text"
                 required
                 className="input"
-                placeholder="admin@kingsfc.local"
+                placeholder="adminkingsfc"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -95,12 +95,6 @@ export default function AdminLoginPage() {
               {loading ? "Memproses..." : "Masuk sebagai Admin"}
             </button>
           </form>
-
-          <div className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">
-            <div className="font-semibold text-slate-700">Akun Demo Lokal:</div>
-            <div>Email: <code>admin@kingsfc.local</code></div>
-            <div>Password: <code>AdminKings123!</code></div>
-          </div>
         </div>
       </div>
     </div>

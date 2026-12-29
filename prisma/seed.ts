@@ -19,18 +19,37 @@ async function main() {
   console.log("Seeding KINGS FC Split Payment database...");
 
   // 1. Admin User
-  const adminEmail = "admin@kingsfc.local";
-  const admin = await prisma.user.upsert({
-    where: { email: adminEmail },
-    update: {},
-    create: {
-      email: adminEmail,
-      passwordHash: hashPassword("AdminKings123!"),
-      fullName: "Andika Kurnia (Admin)",
-      role: "ADMIN",
-      isActive: true,
-    },
+  const adminUsername = "adminkingsfc";
+  const oldDemoAdmin = await prisma.user.findUnique({
+    where: { email: "admin@kingsfc.local" },
   });
+  const admin = oldDemoAdmin
+    ? await prisma.user.update({
+        where: { id: oldDemoAdmin.id },
+        data: {
+          email: adminUsername,
+          passwordHash: hashPassword("K1ngsFC@2026"),
+          fullName: "Alfhin Yofie",
+          role: "ADMIN",
+          isActive: true,
+        },
+      })
+    : await prisma.user.upsert({
+        where: { email: adminUsername },
+        update: {
+          passwordHash: hashPassword("K1ngsFC@2026"),
+          fullName: "Alfhin Yofie",
+          role: "ADMIN",
+          isActive: true,
+        },
+        create: {
+          email: adminUsername,
+          passwordHash: hashPassword("K1ngsFC@2026"),
+          fullName: "Alfhin Yofie",
+          role: "ADMIN",
+          isActive: true,
+        },
+      });
 
   // 2. Bank Accounts
   const existingBanks = await prisma.bankAccount.count();
@@ -352,7 +371,7 @@ async function main() {
   }
 
   console.log("Seed completed successfully!");
-  console.log("Admin login -> Email: admin@kingsfc.local | Password: AdminKings123!");
+  console.log("Admin login -> Username: adminkingsfc | Nama: Alfhin Yofie");
 }
 
 main()
